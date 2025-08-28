@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PR Packages</title>
+<style>
+  :root{
+    --bg:#f6f7fb;
+    --card:#ffffff;
+    --ink:#0f172a;
+    --muted:#596780;
+    --brand:#1f7ae0;
+    --accent:#00c389;
+    --shadow:0 8px 24px rgba(18,24,40,.08);
+    --radius:18px;
+
+    /* Motion */
+    --fly-ms:650ms;
+    --view-ms:380ms;
+    --sheet-ms:380ms;
+    --truck-ms:1750ms; /* быстрый грузовик */
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;justify-content:center}
+  .app{width:100%;max-width:480px;min-height:100dvh;display:flex;flex-direction:column;background:#f0f2f7;position:relative;overflow:hidden}
+
+  /* Header with gradient */
+  .topbar{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#1f7ae0 0%,#6ca5ff 55%,#8bb8ff 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;font-weight:800}
+  .cart{position:relative;font-size:22px}
+  .cart-badge{position:absolute;top:-6px;right:-8px;background:#111;color:#fff;font-size:11px;padding:2px 6px;border-radius:50%;border:2px solid #fff}
+
+  /* Views */
+  .views{position:relative;flex:1;overflow:hidden}
+  .view{position:absolute;inset:0;padding:14px;padding-bottom:112px;transform:translateX(100%);transition:transform var(--view-ms) cubic-bezier(.2,.8,.2,1)}
+  .view.active{transform:translateX(0)}
+  .view.prev{transform:translateX(-100%)}
+
+  h2{margin:14px 2px 10px;font-size:14px;font-weight:800;text-transform:uppercase;color:var(--muted)}
+
+  .list{display:grid;gap:12px}
+  .card{display:flex;align-items:center;gap:16px;background:var(--card);border-radius:20px;padding:18px 16px;min-height:176px;box-shadow:var(--shadow);border:2px solid transparent;cursor:pointer;transition:border-color .2s ease, transform .08s ease, background .2s ease}
+  .card:active{transform:scale(.99)}
+  .card.selected{border-color:var(--accent);background:#f5fff9}
+
+  .thumb{flex:0 0 auto;width:124px;height:124px;border-radius:16px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .thumb img{width:100%;height:100%;object-fit:contain;padding:4px} /* минимальный отступ 4px */
+
+  .meta{display:flex;flex-direction:column}
+  /* увеличенные шрифты для пакетов */
+  .view[data-step="packages"] .meta .big{font-size:26px;font-weight:900}
+  .view[data-step="packages"] .meta .sub{font-size:16px;color:var(--muted)}
+  .meta .big{font-size:18px;font-weight:800}
+  .meta .sub{font-size:13px;color:var(--muted);margin-top:2px}
+
+  /* Products grid (2x2, without scroll) */
+  .view[data-step="products"] .list{grid-template-columns:1fr 1fr;gap:14px}
+  .view[data-step="products"] .card{flex-direction:column;justify-content:center;align-items:center;min-height:168px}
+  .view[data-step="products"] .thumb{width:96px;height:96px}
+  .view[data-step="products"] .thumb img{padding:6px}
+  .view[data-step="products"] .meta .big{font-size:17px}
+  .view[data-step="products"] .meta .sub{font-size:12px}
+
+  /* Continue */
+  .continue{position:fixed;left:0;right:0;bottom:10px;z-index:20;display:flex;justify-content:center}
+  .continue button{width:min(440px,92vw);padding:16px 18px;border-radius:999px;border:0;background:#111;color:#fff;font-weight:800}
+
+  /* Bottom sheet */
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;transform:translateY(110%);transition:transform var(--sheet-ms) cubic-bezier(.2,.8,.2,1)}
+  .sheet.open{transform:translateY(0)}
+  .sheet .panel{background:#fff;border-radius:24px 24px 0 0;max-width:480px;margin:0 auto;padding:20px;box-shadow:0 -8px 32px rgba(18,24,40,.18)}
+  .drag{width:48px;height:5px;border-radius:5px;background:#e6e7ee;margin:0 auto 12px}
+  .cart-items{display:grid;gap:10px;margin-bottom:12px}
+  .cart-row{display:flex;align-items:center;gap:10px;background:#f7f8fc;border-radius:12px;padding:10px}
+  .cart-row .thumb{width:44px;height:44px}
+  .row-end{display:flex;gap:10px}
+  .btn{padding:14px 16px;border-radius:12px;border:0;font-weight:700;cursor:pointer}
+  .btn.secondary{background:#eef1f7}
+  .btn.primary{background:var(--brand);color:#fff}
+
+  /* Truck (same screen) */
+  .truck-wrap{position:absolute;left:0;right:0;bottom:0;pointer-events:none;overflow:visible;z-index:25}
+  .truck{position:absolute;bottom:-8px;left:-40%;width:min(65vw,420px);transform:translateY(100%)}
+  .truck.run{animation:popUp .2s ease-out forwards, drive var(--truck-ms) linear forwards}
+  @keyframes popUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  @keyframes drive{from{left:-40%}to{left:110%}}
+
+  /* compact for short heights to avoid scroll */
+  @media (max-height:690px){
+    .card{min-height:164px}
+    .thumb{width:116px;height:116px}
+    .view[data-step="packages"] .meta .big{font-size:24px}
+    .view[data-step="packages"] .meta .sub{font-size:15px}
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <span>☰</span>
+    <div>PR Packages</div>
+    <div class="cart" id="cartIcon">🛒<span class="cart-badge" id="cartCount">0</span></div>
+  </header>
+
+  <div class="views">
+    <!-- View 1: Packages -->
+    <section class="view active" id="view-packages" data-step="packages" aria-label="Choose package">
+      <h2>Choose package size</h2>
+      <div class="list">
+        <article class="card option" data-group="package" data-title="5 kg" data-sub="Mini">
+          <div class="thumb"><img src="https://i.ibb.co/VYvSTkrk/1.png" alt="5 kg bale"></div>
+          <div class="meta"><div class="big">5 kg</div><div class="sub">Mini</div></div>
+        </article>
+        <article class="card option" data-group="package" data-title="10 kg" data-sub="Standard">
+          <div class="thumb"><img src="https://i.ibb.co/kVdXbYtk/2.png" alt="10 kg bale"></div>
+          <div class="meta"><div class="big">10 kg</div><div class="sub">Standard</div></div>
+        </article>
+        <article class="card option" data-group="package" data-title="15 kg" data-sub="Maxi">
+          <div class="thumb"><img src="https://i.ibb.co/5WXrVgf4/3.png" alt="15 kg bale"></div>
+          <div class="meta"><div class="big">15 kg</div><div class="sub">Maxi</div></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- View 2: Products -->
+    <section class="view" id="view-products" data-step="products" aria-label="Choose product">
+      <h2>Choose product</h2>
+      <div class="list">
+        <article class="card option" data-group="product" data-title="Men">
+          <div class="thumb">
+            <img src="https://png.klev.club/uploads/posts/2024-04/png-klev-club-l79r-p-rubashka-gavaiskaya-png-7.png" alt="Men">
+          </div>
+          <div class="meta"><div class="big">Men</div><div class="sub">Shirts, pants, jackets</div></div>
+        </article>
+        <article class="card option" data-group="product" data-title="Women">
+          <div class="thumb">
+            <img src="https://png.klev.club/uploads/posts/2024-06/png-klev-club-t5to-p-plate-zhenskoe-png-2.png" alt="Women">
+          </div>
+          <div class="meta"><div class="big">Women</div><div class="sub">Dresses, tops, skirts</div></div>
+        </article>
+        <article class="card option" data-group="product" data-title="Kids">
+          <div class="thumb"><img src="https://www.pngarts.com/files/12/Baby-Clothes-PNG-Transparent-Image.png" alt="Kids"></div>
+          <div class="meta"><div class="big">Kids</div><div class="sub">Boys & Girls</div></div>
+        </article>
+        <article class="card option" data-group="product" data-title="Mixed">
+          <div class="thumb"><img src="https://imgpng.ru/d/jeans_PNG5745.png" alt="Mixed"></div>
+          <div class="meta"><div class="big">Mixed</div><div class="sub">Assorted selection</div></div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <!-- Truck -->
+  <div class="truck-wrap"><img class="truck" id="truck" src="https://i.ibb.co/MytdP8qP/2555001.png" alt="Truck"></div>
+
+  <!-- Continue -->
+  <div class="continue"><button id="continueBtn" disabled>Continue</button></div>
+
+  <!-- Cart sheet -->
+  <div class="sheet" id="sheet">
+    <div class="panel">
+      <div class="drag"></div>
+      <h3 style="margin:0 0 10px;font-size:18px">Your selection</h3>
+      <div class="cart-items" id="cartItems"></div>
+      <div class="row-end">
+        <button class="btn secondary" id="closeSheet">Close</button>
+        <button class="btn primary" id="learnMore">Learn More</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const state = { package:null, product:null };
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+
+  const cartIcon = $('#cartIcon');
+  const cartBadge = $('#cartCount');
+  const continueBtn = $('#continueBtn');
+  const viewPackages = $('#view-packages');
+  const viewProducts = $('#view-products');
+  const sheet = $('#sheet');
+  const cartItems = $('#cartItems');
+  const closeSheet = $('#closeSheet');
+  const learnMore = $('#learnMore');
+  const truck = $('#truck');
+
+  let currentStep = 'packages';
+
+  /* helpers */
+  const chosenCount = () => Number(!!state.package) + Number(!!state.product);
+  const updateBadge = () => cartBadge.textContent = chosenCount();
+  function updateContinue(){
+    continueBtn.disabled = (currentStep === 'packages') ? !state.package : !state.product;
+  }
+  function markSelected(){
+    // снимаем выделение только в пределах группы
+    $$('.option').forEach(c => {
+      const group = c.dataset.group;
+      if((group === 'package' && state.package && c !== state.package.el) ||
+         (group === 'product' && state.product && c !== state.product.el)){
+        c.classList.remove('selected');
+      }
+    });
+    if(state.package) state.package.el.classList.add('selected');
+    if(state.product) state.product.el.classList.add('selected');
+  }
+  function renderCart(){
+    cartItems.innerHTML = '';
+    ['package','product'].forEach(key=>{
+      if(!state[key]) return;
+      const row = document.createElement('div'); row.className='cart-row';
+      const t = document.createElement('div'); t.className='thumb';
+      const img = document.createElement('img'); img.src = state[key].img.src; img.alt = state[key].title;
+      t.append(img);
+      const meta = document.createElement('div'); meta.className='meta';
+      const big = document.createElement('div'); big.className='big'; big.textContent = state[key].title;
+      const sub = document.createElement('div'); sub.className='sub'; sub.textContent = key==='package' ? 'Selected package' : 'Selected product';
+      meta.append(big, sub); row.append(t, meta); cartItems.append(row);
+    });
+  }
+  function flyToCart(thumbEl){
+    const cartRect = cartIcon.getBoundingClientRect();
+    const srcRect  = thumbEl.getBoundingClientRect();
+    const clone = thumbEl.cloneNode(true);
+    clone.classList.add('flyer');
+    Object.assign(clone.style,{position:'fixed',zIndex:50,left:srcRect.left+'px',top:srcRect.top+'px',width:srcRect.width+'px',height:srcRect.height+'px',transition:`transform var(--fly-ms) cubic-bezier(.2,.8,.2,1), opacity var(--fly-ms) linear`});
+    document.body.appendChild(clone);
+    const dx = (cartRect.left + cartRect.width/2) - (srcRect.left + srcRect.width/2);
+    const dy = (cartRect.top  + cartRect.height/2) - (srcRect.top  + srcRect.height/2);
+    requestAnimationFrame(()=>{ clone.style.transform = `translate(${dx}px, ${dy}px) scale(.35)`; clone.style.opacity='0.2'; });
+    setTimeout(()=> clone.remove(), 700);
+  }
+
+  /* option click */
+  $$('.option').forEach(card=>{
+    card.addEventListener('click', ()=>{
+      const group = card.dataset.group;
+      const data = { el:card, img:card.querySelector('img'), title:card.dataset.title || card.querySelector('.big')?.textContent || '' };
+      state[group] = data;
+      markSelected(); updateBadge(); updateContinue(); renderCart();
+      flyToCart(card.querySelector('.thumb'));
+    });
+  });
+
+  /* Continue */
+  continueBtn.addEventListener('click', ()=>{
+    if(currentStep === 'packages'){
+      // правильное направление: пакеты уезжают влево, товары въезжают справа
+      viewPackages.classList.remove('active');
+      viewPackages.classList.add('prev');
+      viewProducts.classList.add('active');
+      currentStep = 'products';
+      updateContinue();
+    } else {
+      // открыть корзину
+      renderCart();
+      sheet.classList.add('open');
+    }
+  });
+
+  /* Sheet controls */
+  $('#closeSheet').addEventListener('click', ()=> sheet.classList.remove('open'));
+  sheet.addEventListener('click', (e)=>{ if(e.target === sheet) sheet.classList.remove('open'); });
+
+  /* Truck */
+  learnMore.addEventListener('click', ()=>{
+    sheet.classList.remove('open');
+    truck.classList.remove('run');
+    truck.style.animation='none'; truck.style.left='-40%'; truck.style.transform='translateY(100%)';
+    void truck.offsetWidth; truck.style.animation=''; truck.classList.add('run');
+  });
+
+  // init
+  updateBadge(); updateContinue();
+  document.addEventListener('touchstart', ()=>{}, {passive:true});
+</script>
+</body>
+</html>
